@@ -5424,6 +5424,42 @@
                 />
               </div>
 
+              <!-- Claude OAuth: client system handling mode -->
+              <div v-if="form.enable_claude_oauth_system_prompt_injection">
+                <label
+                  class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
+                >
+                  {{
+                    t(
+                      "admin.settings.gatewayForwarding.claudeOAuthSystemMode",
+                    )
+                  }}
+                </label>
+                <select v-model="form.claude_oauth_system_mode" class="input">
+                  <option value="append">
+                    {{
+                      t(
+                        "admin.settings.gatewayForwarding.claudeOAuthSystemModeAppend",
+                      )
+                    }}
+                  </option>
+                  <option value="migrate">
+                    {{
+                      t(
+                        "admin.settings.gatewayForwarding.claudeOAuthSystemModeMigrate",
+                      )
+                    }}
+                  </option>
+                </select>
+                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                  {{
+                    t(
+                      "admin.settings.gatewayForwarding.claudeOAuthSystemModeHint",
+                    )
+                  }}
+                </p>
+              </div>
+
               <div>
                 <label
                   class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
@@ -9986,6 +10022,7 @@ const form = reactive<SettingsForm>({
   enable_metadata_passthrough: false,
   enable_cch_signing: false,
   enable_claude_oauth_system_prompt_injection: true,
+  claude_oauth_system_mode: "append",
   claude_oauth_system_prompt: "",
   claude_oauth_system_prompt_blocks: defaultClaudeOAuthSystemPromptBlocks,
   enable_anthropic_cache_ttl_1h_injection: false,
@@ -11632,6 +11669,8 @@ async function saveSettings() {
       enable_cch_signing: form.enable_cch_signing,
       enable_claude_oauth_system_prompt_injection:
         form.enable_claude_oauth_system_prompt_injection,
+      claude_oauth_system_mode:
+        form.claude_oauth_system_mode === "migrate" ? "migrate" : "append",
       claude_oauth_system_prompt: form.claude_oauth_system_prompt?.trim()
         ? form.claude_oauth_system_prompt
         : "",

@@ -547,6 +547,11 @@ export default {
         cchSigningHint: '对转发请求的 billing header 进行 CCH 哈希签名。关闭时保留原始占位符。',
         claudeOAuthSystemPromptInjection: 'Claude OAuth System 注入',
         claudeOAuthSystemPromptInjectionHint: '为非 Claude Code 客户端的 Claude OAuth 请求注入 Claude Code 形态的 system blocks。默认开启。',
+        claudeOAuthSystemMode: '客户端 System 处理方式',
+        claudeOAuthSystemModeHint:
+          'append：把客户端 system 作为额外 block 追加到 Claude Code system 末尾，更接近官方 --append-system-prompt 的形态（默认）。migrate：迁移为 messages 开头的 user/assistant 对，system 只保留 CLI 模板。',
+        claudeOAuthSystemModeAppend: 'append（追加到 system 末尾，默认）',
+        claudeOAuthSystemModeMigrate: 'migrate（迁移进 messages）',
         claudeOAuthSystemPrompt: 'Claude OAuth 扩展提示词',
         claudeOAuthSystemPromptPlaceholder: '留空时使用内置 Claude Code 扩展提示词。',
         claudeOAuthSystemPromptHint: '兼容旧配置：仅控制第三个注入的 system block。',

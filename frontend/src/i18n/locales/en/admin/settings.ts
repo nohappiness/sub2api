@@ -554,6 +554,11 @@ export default {
         cchSigningHint: 'Sign the billing header in forwarded requests with CCH hash. When disabled, the placeholder is preserved.',
         claudeOAuthSystemPromptInjection: 'Claude OAuth System Blocks',
         claudeOAuthSystemPromptInjectionHint: 'Inject Claude Code-like system blocks for Claude OAuth requests from non-Claude-Code clients. Enabled by default.',
+        claudeOAuthSystemMode: 'Client system handling',
+        claudeOAuthSystemModeHint:
+          'append: append the client system prompt as an extra block at the end of the Claude Code system blocks, matching the --append-system-prompt wire shape (default). migrate: move it into messages as a leading user/assistant pair and keep only the CLI template in system.',
+        claudeOAuthSystemModeAppend: 'append (append to system, default)',
+        claudeOAuthSystemModeMigrate: 'migrate (move into messages)',
         claudeOAuthSystemPrompt: 'Claude OAuth Expansion Prompt',
         claudeOAuthSystemPromptPlaceholder: 'Leave empty to use the built-in Claude Code expansion prompt.',
         claudeOAuthSystemPromptHint: 'Legacy compatibility: controls only the third injected system block.',
