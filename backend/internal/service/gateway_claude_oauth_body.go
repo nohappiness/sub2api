@@ -395,7 +395,7 @@ func (s *GatewayService) applyClaudeCodeOAuthMimicryToBody(
 	systemPromptInjectionEnabled, systemPrompt, systemPromptBlocks := s.claudeOAuthSystemPromptInjectionSettings(ctx)
 	if systemPromptInjectionEnabled {
 		systemPromptBlocks = claudeOAuthSystemPromptBlocksForModel(model, systemPromptBlocks)
-		body = rewriteSystemForNonClaudeCodeWithPromptBlocks(body, normalizeSystemParam(systemRaw), systemPrompt, systemPromptBlocks)
+		body = rewriteSystemForNonClaudeCodeWithPromptBlocks(body, normalizeSystemParam(systemRaw), systemPrompt, systemPromptBlocks, s.claudeOAuthSystemMode(ctx))
 	}
 
 	normalizeOpts := claudeOAuthNormalizeOptions{}
@@ -677,17 +677,56 @@ func injectClaudeCodePrompt(body []byte, system any) []byte {
 	return result
 }
 
+// appendClientSystemBlock 把客户端 system 原文作为额外 text block 追加到 system 末尾。
+// 已带 Claude Code 身份句的前缀会被剥掉，避免出现两个身份块。
+func appendClientSystemBlock(out []byte, systemBlocks [][]byte, text string, cacheControl any) []byte {
+	text = stripClaudeCodePromptPrefix(text)
+	if text == "" {
+		return out
+	}
+	block := map[string]any{"type": "text", "text": text}
+	if cacheControl != nil {
+		block["cache_control"] = cacheControl
+	}
+	raw, err := json.Marshal(block)
+	if err != nil {
+		return out
+	}
+	blocks := append(append([][]byte{}, systemBlocks...), raw)
+	next, ok := setJSONRawBytes(out, "system", buildJSONArrayRaw(blocks))
+	if !ok {
+		return out
+	}
+	return next
+}
+
+// stripClaudeCodePromptPrefix 去掉文本开头的 Claude Code 身份句（含其后的句号）。
+func stripClaudeCodePromptPrefix(text string) string {
+	t := strings.TrimSpace(text)
+	if !hasClaudeCodePrefix(t) {
+		return t
+	}
+	for _, prefix := range claudeCodePromptPrefixes {
+		if strings.HasPrefix(t, prefix) {
+			t = strings.TrimSpace(strings.TrimPrefix(t, prefix))
+			t = strings.TrimSpace(strings.TrimPrefix(t, "."))
+			break
+		}
+	}
+	return t
+}
+
 // rewriteSystemForNonClaudeCode 将非 Claude Code 客户端的 system prompt 迁移至 messages，
 // system 字段仅保留 Claude Code 标识提示词。
 // Anthropic 基于 system 参数内容检测第三方应用，仅前置追加 Claude Code 提示词
 // 无法通过检测，因为后续内容仍为非 Claude Code 格式。
 // 策略：将原始 system prompt 提取并注入为 user/assistant 消息对，system 仅保留 Claude Code 标识。
 func rewriteSystemForNonClaudeCode(body []byte, system any) []byte {
-	return rewriteSystemForNonClaudeCodeWithPromptBlocks(body, system, "", "")
+	return rewriteSystemForNonClaudeCodeWithPromptBlocks(body, system, "", "", ClaudeOAuthSystemModeMigrate)
 }
 
 func rewriteSystemForNonClaudeCodeWithPrompt(body []byte, system any, expansionPrompt string) []byte {
-	return rewriteSystemForNonClaudeCodeWithPromptBlocks(body, system, expansionPrompt, "")
+	return rewriteSystemForNonClaudeCodeWithPromptBlocks(body, system, expansionPrompt, "", ClaudeOAuthSystemModeMigrate)
 }
 
 type claudeOAuthSystemPromptBlockConfig struct {
@@ -908,7 +947,7 @@ func extractSystemTextAndCacheControl(system any) (string, any) {
 	}
 }
 
-func rewriteSystemForNonClaudeCodeWithPromptBlocks(body []byte, system any, expansionPrompt string, blocksConfig string) []byte {
+func rewriteSystemForNonClaudeCodeWithPromptBlocks(body []byte, system any, expansionPrompt string, blocksConfig string, mode string) []byte {
 	system = normalizeSystemParam(system)
 	expansionPrompt = defaultClaudeOAuthExpansionPrompt(expansionPrompt)
 
@@ -940,6 +979,12 @@ func rewriteSystemForNonClaudeCodeWithPromptBlocks(body []byte, system any, expa
 	if !ok {
 		logger.LegacyPrintf("service.gateway", "Warning: failed to set Claude Code system prompt")
 		return body
+	}
+
+	// append 模式：客户端 system 作为额外 block 追加到 system 末尾，等价于官方
+	// --append-system-prompt 的 wire 形态；messages 保持客户端原样。
+	if mode == ClaudeOAuthSystemModeAppend {
+		return appendClientSystemBlock(out, systemBlocks, originalSystemText, originalSystemCacheControl)
 	}
 
 	// 3. 将原始 system prompt 作为 user/assistant 消息对注入到 messages 开头

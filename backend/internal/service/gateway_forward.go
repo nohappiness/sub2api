@@ -118,6 +118,14 @@ func sleepWithContext(ctx context.Context, d time.Duration) error {
 	}
 }
 
+// claudeOAuthSystemMode 返回 mimic 路径的客户端 system 处理方式。
+func (s *GatewayService) claudeOAuthSystemMode(ctx context.Context) string {
+	if s.settingService == nil {
+		return ClaudeOAuthSystemModeAppend
+	}
+	return s.settingService.GetClaudeOAuthSystemMode(ctx)
+}
+
 // Forward 转发请求到Claude API
 // rejectGeminiAccountOnAnthropicChain 拦截 Gemini 账号进入 Anthropic 协议转发链：
 // 该链按 Anthropic 上游拼地址（Gemini API Key 账号无 base_url 时回落
@@ -266,7 +274,7 @@ func (s *GatewayService) Forward(ctx context.Context, c *gin.Context, account *A
 		systemRaw, _ := parsed.SystemValue()
 		systemPromptInjectionEnabled, systemPrompt, systemPromptBlocks := s.claudeOAuthSystemPromptInjectionSettings(ctx)
 		if systemPromptInjectionEnabled {
-			if err := replaceBody(rewriteSystemForNonClaudeCodeWithPromptBlocks(body, systemRaw, systemPrompt, systemPromptBlocks)); err != nil {
+			if err := replaceBody(rewriteSystemForNonClaudeCodeWithPromptBlocks(body, systemRaw, systemPrompt, systemPromptBlocks, s.claudeOAuthSystemMode(ctx))); err != nil {
 				return nil, err
 			}
 		}
