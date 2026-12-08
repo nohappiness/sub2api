@@ -162,8 +162,8 @@ func TestComputeFinalAnthropicBeta_OAuthMimic_NonHaiku_IncludesContextManagement
 		"OAuth mimic non-haiku 必须注入完整 CC mimicry beta，含 context-management-2025-06-27")
 	require.True(t, anthropicBetaTokensContains(final, claude.BetaOAuth))
 	require.True(t, anthropicBetaTokensContains(final, claude.BetaClaudeCode))
-	require.True(t, anthropicBetaTokensContains(final, claude.BetaThinkingBindingControls),
-		"OAuth mimic 必须注入 thinking block binding 所需的 beta")
+	require.False(t, anthropicBetaTokensContains(final, claude.BetaThinkingBindingControls),
+		"2.1.332 默认 beta 集合不含 thinking-binding-controls；仅 body 用到 block_binding 时追加")
 }
 
 func TestComputeFinalAnthropicBeta_OAuthMimic_Haiku_IncludesFullClaudeCodeBetas(t *testing.T) {
@@ -186,11 +186,17 @@ func TestComputeFinalAnthropicBeta_OAuthMimic_IgnoresClientBeta(t *testing.T) {
 	require.True(t, ok)
 	require.False(t, strings.Contains(final, "custom-experimental-beta"),
 		"mimic 路径必须忽略客户端 anthropic-beta header")
-	require.True(t, anthropicBetaTokensContains(final, claude.BetaMidConversationOutputConfig),
-		"mimic 必须注入 mid-conversation output_config 控制所需的 beta")
+	require.False(t, anthropicBetaTokensContains(final, claude.BetaMidConversationOutputConfig),
+		"2.1.332 默认 beta 集合不含 mid-conversation-output-config；仅消息级 output_config 时追加")
 
-	// 显式 dropSet 仍能移除 mimic 注入的该 beta，且不会因此放行客户端未知 beta。
-	dropped, ok := s.computeFinalAnthropicBeta("oauth", true, "claude-sonnet-4-6", hdr, []byte(`{}`),
+	// body 出现消息级 output_config 时按需追加；显式 dropSet 仍能移除该 beta，
+	// 且不会因此放行客户端未知 beta。
+	withOutputConfig := []byte(`{"messages":[{"role":"assistant","output_config":{"effort":"high"}}]}`)
+	inferred, ok := s.computeFinalAnthropicBeta("oauth", true, "claude-sonnet-4-6", hdr, withOutputConfig, nil)
+	require.True(t, ok)
+	require.True(t, anthropicBetaTokensContains(inferred, claude.BetaMidConversationOutputConfig))
+
+	dropped, ok := s.computeFinalAnthropicBeta("oauth", true, "claude-sonnet-4-6", hdr, withOutputConfig,
 		map[string]struct{}{claude.BetaMidConversationOutputConfig: {}})
 	require.True(t, ok)
 	require.False(t, anthropicBetaTokensContains(dropped, claude.BetaMidConversationOutputConfig),

@@ -630,6 +630,7 @@ func (s *GatewayService) computeFinalAnthropicBeta(
 					incomingBetas = append(incomingBetas, token)
 				}
 			}
+			incomingBetas = append(incomingBetas, inferClaudeCodeCompatibilityBetas(body)...)
 			return mergeAnthropicBetaDropping(claude.FullClaudeCodeMimicryBetas(), strings.Join(incomingBetas, ","), effectiveDropSet), true
 		}
 		// 真 Claude Code 客户端透传路径
@@ -648,6 +649,46 @@ func (s *GatewayService) computeFinalAnthropicBeta(
 		}
 	}
 	return "", false
+}
+
+// inferClaudeCodeCompatibilityBetas 按 body 实际使用的能力补齐 beta token。
+//
+// 2.1.332 的默认 beta 集合只包含 6 个 token；约定型字段（block binding、
+// 消息级 output_config、1h cache ttl、effort）在官方 CLI 里都是按需追加，
+// 这里做同样的推导，保证「header 有 token ↔ body 有字段」的对称性不被打破。
+func inferClaudeCodeCompatibilityBetas(body []byte) []string {
+	if len(body) == 0 {
+		return nil
+	}
+	out := make([]string, 0, 4)
+
+	if gjson.GetBytes(body, "thinking.block_binding").Exists() {
+		out = append(out, claude.BetaThinkingBindingControls)
+	}
+
+	if messages := gjson.GetBytes(body, "messages"); messages.IsArray() {
+		messages.ForEach(func(_, msg gjson.Result) bool {
+			if msg.Get("output_config").Exists() {
+				out = append(out, claude.BetaMidConversationOutputConfig)
+				return false
+			}
+			return true
+		})
+	}
+
+	if gjson.GetBytes(body, "effort").Exists() || gjson.GetBytes(body, "output_config.effort").Exists() {
+		out = append(out, claude.BetaEffort)
+	}
+
+	// cache_control.ttl 允许 "1h" 时上游要求 extended-cache-ttl；两种书写都要覆盖。
+	if bytes.Contains(body, []byte(`"ttl":"1h"`)) || bytes.Contains(body, []byte(`"ttl": "1h"`)) {
+		out = append(out, claude.BetaExtendedCacheTTL)
+	}
+
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
 
 // computeFinalCountTokensAnthropicBeta 是 count_tokens 路径上 anthropic-beta header 的

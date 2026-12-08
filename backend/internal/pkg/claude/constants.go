@@ -33,6 +33,9 @@ const (
 	BetaMidConversationOutputConfig = "mid-conversation-output-config-2026-07-01"
 	BetaPerTurnControl              = "per-turn-control-2026-07-01"
 	BetaExtendedCacheTTL            = "extended-cache-ttl-2025-04-11"
+	// 2.1.332 实测默认携带（旧版本基线里没有）。
+	BetaThinkingTokenCount = "thinking-token-count-2026-05-13"
+	BetaAdvancedToolUse    = "advanced-tool-use-2025-11-20"
 
 	// server-side refusal fallback beta 字段族（beta Messages API 专有）。
 	// 客户端（Claude Code / SDK / OpenCode 等）会默认透传 body.fallbacks /
@@ -90,26 +93,25 @@ const DefaultCacheControlTTL = "5m"
 // 直接引用本常量只在"表达内置基线"时才正确（例如覆盖值的下限校验）。
 const CLICurrentVersion = "2.1.332"
 
-// FullClaudeCodeMimicryBetas 返回最"像"真实 Claude Code CLI 的完整 beta 列表，
-// 用于 OAuth 账号伪装成 Claude Code 时使用。
-// 顺序与真实 CLI 抓包一致。
+// FullClaudeCodeMimicryBetas 返回 2.1.332 官方 CLI 默认携带的 beta 集合，
+// 顺序与实测抓包一致。用于 OAuth 账号伪装成 Claude Code 时使用。
 //
-// 使用建议：
-//   - OAuth mimic：所有模型（包括 Haiku）都使用这整份列表。
-//   - OAuth 真实客户端透传：保留客户端 beta；未提供时使用模型对应默认值。
-//   - API-key 账号：不要使用本函数，参见 APIKeyBetaHeader。
-//   - 不默认加入 redact-thinking，避免上游抹除 thinking 内容；客户端显式传入时由合并逻辑保留。
+// 只在客户端显式请求或 body 真正用到某能力时，才由
+// inferClaudeCodeCompatibilityBetas 追加对应 token（与真实 CLI 的按需加载一致）：
+//   - thinking.block_binding            → thinking-binding-controls-2026-08-01
+//   - messages[].output_config          → mid-conversation-output-config-2026-07-01
+//   - cache_control.ttl = "1h"          → extended-cache-ttl-2025-04-11
+//   - 顶层 effort / output_config.effort → effort-2025-11-24
+//
+// 不默认加入 redact-thinking，避免上游抹除 thinking 内容；客户端显式传入时由合并逻辑保留。
 func FullClaudeCodeMimicryBetas() []string {
 	return []string{
 		BetaClaudeCode,
 		BetaOAuth,
 		BetaInterleavedThinking,
-		BetaPromptCachingScope,
-		BetaEffort,
 		BetaContextManagement,
-		BetaThinkingBindingControls,
-		BetaMidConversationOutputConfig,
-		BetaExtendedCacheTTL,
+		BetaThinkingTokenCount,
+		BetaAdvancedToolUse,
 	}
 }
 
