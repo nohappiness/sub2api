@@ -873,6 +873,7 @@ func (s *SettingService) parseSettings(settings map[string]string) *SystemSettin
 	} else {
 		result.EnableClaudeOAuthSystemPromptInjection = true
 	}
+	result.ClaudeOAuthSystemMode = normalizeClaudeOAuthSystemMode(settings[SettingKeyClaudeOAuthSystemMode])
 	result.ClaudeOAuthSystemPrompt = settings[SettingKeyClaudeOAuthSystemPrompt]
 	result.ClaudeOAuthSystemPromptBlocks = settings[SettingKeyClaudeOAuthSystemPromptBlocks]
 	result.EnableAnthropicCacheTTL1hInjection = settings[SettingKeyEnableAnthropicCacheTTL1hInjection] == "true"

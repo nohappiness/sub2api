@@ -59,6 +59,7 @@ type cachedGatewayForwardingSettings struct {
 	metadataPassthrough              bool
 	cchSigning                       bool
 	claudeOAuthSystemPromptInjection bool
+	claudeOAuthSystemMode            string
 	claudeOAuthSystemPrompt          string
 	claudeOAuthSystemPromptBlocks    string
 	anthropicCacheTTL1hInjection     bool
@@ -861,6 +862,7 @@ type gatewayForwardingSettingsResult struct {
 	fp, mp, cch, claudeOAuthSystemPromptInjection, cacheTTL1h, rewriteMessageCacheControl bool
 	clientDatelineNormalization                                                           bool
 	claudeOAuthSystemPrompt, claudeOAuthSystemPromptBlocks                                string
+	claudeOAuthSystemMode                                                                 string
 }
 
 func (s *SettingService) getGatewayForwardingSettingsCached(ctx context.Context) gatewayForwardingSettingsResult {
@@ -872,6 +874,7 @@ func (s *SettingService) getGatewayForwardingSettingsCached(ctx context.Context)
 				mp:                               cached.metadataPassthrough,
 				cch:                              cached.cchSigning,
 				claudeOAuthSystemPromptInjection: cached.claudeOAuthSystemPromptInjection,
+				claudeOAuthSystemMode:            cached.claudeOAuthSystemMode,
 				claudeOAuthSystemPrompt:          cached.claudeOAuthSystemPrompt,
 				claudeOAuthSystemPromptBlocks:    cached.claudeOAuthSystemPromptBlocks,
 				cacheTTL1h:                       cached.anthropicCacheTTL1hInjection,
@@ -889,6 +892,7 @@ func (s *SettingService) getGatewayForwardingSettingsCached(ctx context.Context)
 					mp:                               cached.metadataPassthrough,
 					cch:                              cached.cchSigning,
 					claudeOAuthSystemPromptInjection: cached.claudeOAuthSystemPromptInjection,
+					claudeOAuthSystemMode:            cached.claudeOAuthSystemMode,
 					claudeOAuthSystemPrompt:          cached.claudeOAuthSystemPrompt,
 					claudeOAuthSystemPromptBlocks:    cached.claudeOAuthSystemPromptBlocks,
 					cacheTTL1h:                       cached.anthropicCacheTTL1hInjection,
@@ -905,6 +909,7 @@ func (s *SettingService) getGatewayForwardingSettingsCached(ctx context.Context)
 			SettingKeyEnableMetadataPassthrough,
 			SettingKeyEnableCCHSigning,
 			SettingKeyEnableClaudeOAuthSystemPromptInjection,
+			SettingKeyClaudeOAuthSystemMode,
 			SettingKeyClaudeOAuthSystemPrompt,
 			SettingKeyClaudeOAuthSystemPromptBlocks,
 			SettingKeyEnableAnthropicCacheTTL1hInjection,
@@ -919,12 +924,13 @@ func (s *SettingService) getGatewayForwardingSettingsCached(ctx context.Context)
 				metadataPassthrough:              false,
 				cchSigning:                       false,
 				claudeOAuthSystemPromptInjection: true,
+				claudeOAuthSystemMode:            ClaudeOAuthSystemModeAppend,
 				anthropicCacheTTL1hInjection:     false,
 				rewriteMessageCacheControl:       s.defaultRewriteMessageCacheControl(),
 				clientDatelineNormalization:      true,
 				expiresAt:                        time.Now().Add(gatewayForwardingErrorTTL).UnixNano(),
 			})
-			return gatewayForwardingSettingsResult{openAITTFTMode: OpenAITTFTModeSemantic, fp: true, claudeOAuthSystemPromptInjection: true, rewriteMessageCacheControl: s.defaultRewriteMessageCacheControl(), clientDatelineNormalization: true}, nil
+			return gatewayForwardingSettingsResult{openAITTFTMode: OpenAITTFTModeSemantic, fp: true, claudeOAuthSystemPromptInjection: true, claudeOAuthSystemMode: ClaudeOAuthSystemModeAppend, rewriteMessageCacheControl: s.defaultRewriteMessageCacheControl(), clientDatelineNormalization: true}, nil
 		}
 		ttftMode := normalizeOpenAITTFTMode(values[SettingKeyOpenAITTFTMode])
 		fp := true
@@ -937,6 +943,7 @@ func (s *SettingService) getGatewayForwardingSettingsCached(ctx context.Context)
 		if v, ok := values[SettingKeyEnableClaudeOAuthSystemPromptInjection]; ok && v != "" {
 			systemPromptInjection = v == "true"
 		}
+		systemMode := normalizeClaudeOAuthSystemMode(values[SettingKeyClaudeOAuthSystemMode])
 		systemPrompt := values[SettingKeyClaudeOAuthSystemPrompt]
 		systemPromptBlocks := values[SettingKeyClaudeOAuthSystemPromptBlocks]
 		cacheTTL1h := values[SettingKeyEnableAnthropicCacheTTL1hInjection] == "true"
@@ -954,6 +961,7 @@ func (s *SettingService) getGatewayForwardingSettingsCached(ctx context.Context)
 			metadataPassthrough:              mp,
 			cchSigning:                       cch,
 			claudeOAuthSystemPromptInjection: systemPromptInjection,
+			claudeOAuthSystemMode:            systemMode,
 			claudeOAuthSystemPrompt:          systemPrompt,
 			claudeOAuthSystemPromptBlocks:    systemPromptBlocks,
 			anthropicCacheTTL1hInjection:     cacheTTL1h,
@@ -967,6 +975,7 @@ func (s *SettingService) getGatewayForwardingSettingsCached(ctx context.Context)
 			mp:                               mp,
 			cch:                              cch,
 			claudeOAuthSystemPromptInjection: systemPromptInjection,
+			claudeOAuthSystemMode:            systemMode,
 			claudeOAuthSystemPrompt:          systemPrompt,
 			claudeOAuthSystemPromptBlocks:    systemPromptBlocks,
 			cacheTTL1h:                       cacheTTL1h,
@@ -977,12 +986,32 @@ func (s *SettingService) getGatewayForwardingSettingsCached(ctx context.Context)
 	if r, ok := val.(gatewayForwardingSettingsResult); ok {
 		return r
 	}
-	return gatewayForwardingSettingsResult{fp: true, claudeOAuthSystemPromptInjection: true, clientDatelineNormalization: true}
+	return gatewayForwardingSettingsResult{fp: true, claudeOAuthSystemPromptInjection: true, claudeOAuthSystemMode: ClaudeOAuthSystemModeAppend, clientDatelineNormalization: true}
 }
 
 // GetOpenAITTFTMode 返回 Responses first_token_ms 的统计口径。
 func (s *SettingService) GetOpenAITTFTMode(ctx context.Context) string {
 	return s.getGatewayForwardingSettingsCached(ctx).openAITTFTMode
+}
+
+// Claude OAuth mimic 路径的客户端 system 处理方式。
+const (
+	// ClaudeOAuthSystemModeAppend 把客户端 system 作为额外 block 追加到 system 末尾（默认，最接近官方 --append-system-prompt 形态）。
+	ClaudeOAuthSystemModeAppend = "append"
+	// ClaudeOAuthSystemModeMigrate 把客户端 system 迁移进 messages，system 只保留 CLI 模板。
+	ClaudeOAuthSystemModeMigrate = "migrate"
+)
+
+func normalizeClaudeOAuthSystemMode(raw string) string {
+	if strings.ToLower(strings.TrimSpace(raw)) == ClaudeOAuthSystemModeMigrate {
+		return ClaudeOAuthSystemModeMigrate
+	}
+	return ClaudeOAuthSystemModeAppend
+}
+
+// GetClaudeOAuthSystemMode 返回 mimic 路径的客户端 system 处理方式（append|migrate，默认 append）。
+func (s *SettingService) GetClaudeOAuthSystemMode(ctx context.Context) string {
+	return s.getGatewayForwardingSettingsCached(ctx).claudeOAuthSystemMode
 }
 
 // GetGatewayForwardingSettings returns cached gateway forwarding settings.

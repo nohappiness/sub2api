@@ -477,6 +477,14 @@ func (s *SettingService) buildSystemSettingsUpdates(ctx context.Context, setting
 	updates[SettingKeyEnableMetadataPassthrough] = strconv.FormatBool(settings.EnableMetadataPassthrough)
 	updates[SettingKeyEnableCCHSigning] = strconv.FormatBool(settings.EnableCCHSigning)
 	updates[SettingKeyEnableClaudeOAuthSystemPromptInjection] = strconv.FormatBool(settings.EnableClaudeOAuthSystemPromptInjection)
+	systemMode := strings.ToLower(strings.TrimSpace(settings.ClaudeOAuthSystemMode))
+	if systemMode == "" {
+		systemMode = ClaudeOAuthSystemModeAppend
+	}
+	if systemMode != ClaudeOAuthSystemModeAppend && systemMode != ClaudeOAuthSystemModeMigrate {
+		return nil, fmt.Errorf("%s must be one of: %s/%s", SettingKeyClaudeOAuthSystemMode, ClaudeOAuthSystemModeAppend, ClaudeOAuthSystemModeMigrate)
+	}
+	updates[SettingKeyClaudeOAuthSystemMode] = systemMode
 	updates[SettingKeyClaudeOAuthSystemPrompt] = settings.ClaudeOAuthSystemPrompt
 	if err := ValidateClaudeOAuthSystemPromptBlocksConfig(settings.ClaudeOAuthSystemPromptBlocks); err != nil {
 		return nil, err
