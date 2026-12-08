@@ -231,12 +231,11 @@ func (s *GatewayService) buildUpstreamRequest(ctx context.Context, c *gin.Contex
 		setHeaderRaw(req.Header, "anthropic-beta", finalBetaHeader)
 	}
 
-	// 同步 X-Claude-Code-Session-Id 头：取 body 中已处理的 metadata.user_id 的 session_id 覆盖
-	if sessionHeader := getHeaderRaw(req.Header, "X-Claude-Code-Session-Id"); sessionHeader != "" {
-		if uid := gjson.GetBytes(body, "metadata.user_id").String(); uid != "" {
-			if parsed := ParseMetadataUserID(uid); parsed != nil {
-				setHeaderRaw(req.Header, "X-Claude-Code-Session-Id", parsed.SessionID)
-			}
+	// X-Claude-Code-Session-Id：真实 CLI 每个请求都带，值等于 metadata.user_id 里的
+	// session_id。客户端带了就按 body 同步覆盖；没带（mimic 路径）则主动补齐。
+	if tokenType == "oauth" {
+		if sessionID := anthropicSessionIDFromBody(body); sessionID != "" {
+			setHeaderRaw(req.Header, "X-Claude-Code-Session-Id", sessionID)
 		}
 	}
 
@@ -649,6 +648,19 @@ func (s *GatewayService) computeFinalAnthropicBeta(
 		}
 	}
 	return "", false
+}
+
+// anthropicSessionIDFromBody 取出 metadata.user_id 里的 session_id。
+// 新格式（JSON）与旧格式（user_…_session_<uuid>）都支持；解析不出来返回空串。
+func anthropicSessionIDFromBody(body []byte) string {
+	uid := gjson.GetBytes(body, "metadata.user_id").String()
+	if uid == "" {
+		return ""
+	}
+	if parsed := ParseMetadataUserID(uid); parsed != nil {
+		return parsed.SessionID
+	}
+	return ""
 }
 
 // inferClaudeCodeCompatibilityBetas 按 body 实际使用的能力补齐 beta token。
