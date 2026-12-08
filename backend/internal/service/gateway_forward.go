@@ -119,9 +119,10 @@ func sleepWithContext(ctx context.Context, d time.Duration) error {
 }
 
 // claudeOAuthSystemMode 返回 mimic 路径的客户端 system 处理方式。
+// settingService 未注入（仅测试/异常构造）时退回 migrate，保持旧行为可预期。
 func (s *GatewayService) claudeOAuthSystemMode(ctx context.Context) string {
 	if s.settingService == nil {
-		return ClaudeOAuthSystemModeAppend
+		return ClaudeOAuthSystemModeMigrate
 	}
 	return s.settingService.GetClaudeOAuthSystemMode(ctx)
 }
