@@ -430,7 +430,7 @@ func TestRewriteSystemForNonClaudeCode(t *testing.T) {
 			expansionBlock, ok := systemArr[2].(map[string]any)
 			require.True(t, ok)
 			require.Equal(t, "text", expansionBlock["type"])
-			require.Equal(t, claudeCodeSystemPromptExpansion, expansionBlock["text"])
+			require.Equal(t, claude.ClaudeCodeSystemPromptBody(), expansionBlock["text"])
 			cc, ok := expansionBlock["cache_control"].(map[string]any)
 			require.True(t, ok, "expansion block should have cache_control")
 			require.Equal(t, "ephemeral", cc["type"])

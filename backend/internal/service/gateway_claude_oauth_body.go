@@ -722,7 +722,7 @@ func claudeOAuthSystemPromptBlocksForModel(model, configured string) string {
 func defaultClaudeOAuthExpansionPrompt(expansionPrompt string) string {
 	expansionPrompt = strings.TrimSpace(expansionPrompt)
 	if expansionPrompt == "" {
-		return claudeCodeSystemPromptExpansion
+		return claude.ClaudeCodeSystemPromptBody()
 	}
 	return expansionPrompt
 }
@@ -920,9 +920,9 @@ func rewriteSystemForNonClaudeCodeWithPromptBlocks(body []byte, system any, expa
 	//    [1] "You are Claude Code..." 身份前缀 block（默认不带 cache_control）
 	//    [2] 工具无关的通用提示词扩充 block（带 cache_control 作为稳定缓存断点）
 	//
-	//    真实 CC 的 system 在身份前缀之后还有大段提示词，仅有 2 块会在块数/体量上明显
-	//    区别于真实 CLI。这里注入 claudeCodeSystemPromptExpansion（中性段落）把形态做到
-	//    接近真实，同时不注入会污染被代理用户行为的工具专属指令。
+	//    真实 CC 的 system 在身份前缀之后还有约 28 KB 主体，仅有 2 块会在块数/体量上
+	//    明显区别于真实 CLI。这里注入 2.1.332 抓包得到的完整主体
+	//    （claude.ClaudeCodeSystemPromptBody），把 system 的体量与章节结构对齐官方。
 	//
 	//    缺失 billing block 的系统 payload 是 Anthropic 判定第三方的关键信号之一
 	//    （真实 CLI 每个请求都带）。新版 CLI 已取消 cch=... 签名字段，故 block 不再注入

@@ -426,7 +426,7 @@ func TestApplyClaudeCodeOAuthMimicryToBody_FableOmitsRefusedExpansion(t *testing
 	require.Len(t, system, 2)
 	require.Contains(t, system[0].Get("text").String(), "x-anthropic-billing-header:")
 	require.Equal(t, claudeCodeSystemPrompt, system[1].Get("text").String())
-	require.NotContains(t, string(out), claudeCodeSystemPromptExpansion)
+	require.NotContains(t, string(out), claude.ClaudeCodeSystemPromptBody())
 	require.Contains(t, gjson.GetBytes(out, "messages.0.content.0.text").String(), "Project instructions")
 	require.Equal(t, "Understood. I will follow these instructions.", gjson.GetBytes(out, "messages.1.content.0.text").String())
 	require.Equal(t, "hello", gjson.GetBytes(out, "messages.2.content").String())
